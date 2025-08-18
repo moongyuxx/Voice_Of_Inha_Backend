@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .db import Base, engine
-from .routers import call_logs
+from .routers import call_logs, uploads, realtime
 
 # (DB 모델은 4단계에서 추가 후 자동생성됩니다)
 Base.metadata.create_all(bind=engine)
@@ -22,6 +22,8 @@ app.add_middleware(
 
 # 라우터 마운트
 app.include_router(call_logs.router)
+app.include_router(uploads.router)
+app.include_router(realtime.router)
 
 # 헬스체크
 @app.get("/health")
