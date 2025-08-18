@@ -17,9 +17,22 @@ def list_calls_api(
     q: str | None = None,
     fromDate: str | None = None,
     toDate: str | None = None,
-    page: int = 1, size: int = 20
+    page: int = 1,
+    size: int = 20,
+    order: str = "desc",
 ):
-    return list_calls(db, phone=phone, q=q, from_date=fromDate, to_date=toDate, page=page, size=size)
+    res = list_calls(
+        db, phone=phone, q=q, from_date=fromDate, to_date=toDate,
+        page=page, size=size, order=order
+    )
+    items_model = [CallResponse.model_validate(it) for it in res["items"]]
+    return {
+        "meta": {
+            "page": res["page"], "size": res["size"],
+            "total": res["total"], "hasNext": res["has_next"]
+        },
+        "items": items_model
+    }
 
 @router.get("/{call_id}", response_model=CallResponse)
 def get_call_api(call_id: int, db: Session = Depends(get_db)):
@@ -27,7 +40,3 @@ def get_call_api(call_id: int, db: Session = Depends(get_db)):
     if not row:
         raise HTTPException(404, "not found")
     return row
-
-@router.get("/ping")
-def ping():
-    return {"ok": True, "msg": "calls router alive"}

@@ -3,6 +3,7 @@ from sqlalchemy import func
 from ..models.call_log import CallLog
 from ..schemas.call_log import CallCreate
 from ..utils.security import phone_hash
+from ..db import engine
 
 def create_call(db: Session, body: CallCreate) -> CallLog:
     row = CallLog(
@@ -24,12 +25,17 @@ def get_call(db: Session, call_id: int) -> CallLog | None:
 
 def list_calls(
     db: Session,
-    phone: str | None = None,   # 원문 전화번호 → 서버에서 해시 변환 후 검색
-    q: str | None = None,       # 키워드 검색
+    phone: str | None = None,
+    q: str | None = None,
     from_date: str | None = None,
     to_date: str | None = None,
-    page: int = 1, size: int = 20
+    page: int = 1,
+    size: int = 20,
+    order: str = "desc",  # 'asc'|'desc'
 ):
+    page = max(page, 1)
+    size = min(max(size, 1), 100)
+
     query = db.query(CallLog)
 
     if phone:
@@ -38,13 +44,24 @@ def list_calls(
         query = query.filter(CallLog.callDate >= from_date)
     if to_date:
         query = query.filter(CallLog.callDate <= to_date)
+
     if q:
-        # SQLite 호환을 위해 느슨한 LIKE 검색
-        query = query.filter(func.json_extract(CallLog.keywords, '$').like(f'%{q}%'))
+        if engine.dialect.name == "mysql":
+            # MySQL 8: JSON 배열에 값이 있으면 경로 반환
+            query = query.filter(func.json_search(CallLog.keywords, 'one', q) != None)
+        else:
+            # SQLite 호환: 문자열 LIKE
+            query = query.filter(func.json_extract(CallLog.keywords, '$').like(f'%{q}%'))
 
     total = query.count()
-    items = (query.order_by(CallLog.id.desc())
-                  .offset((page-1)*size)
+    if order == "asc":
+        query = query.order_by(CallLog.id.asc())
+    else:
+        query = query.order_by(CallLog.id.desc())
+
+    items = (query.offset((page - 1) * size)
                   .limit(size)
                   .all())
-    return {"total": total, "items": items}
+
+    has_next = (page * size) < total
+    return {"total": total, "items": items, "page": page, "size": size, "has_next": has_next}

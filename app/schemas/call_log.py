@@ -1,10 +1,11 @@
 from pydantic import BaseModel, Field
 from typing import List
 from datetime import date
+from .common import PageMeta
 
 class CallCreate(BaseModel):
     phone: str
-    callDate: date ##str도 가능(프론트와 협의)
+    callDate: date
     totalSeconds: int = Field(ge=0)
     riskScore: int = Field(ge=0, le=100)
     fraudType: str
@@ -17,13 +18,12 @@ class CallResponse(BaseModel):
     totalSeconds: int
     riskScore: int
     fraudType: str
-    keywords: list[str]
+    keywords: List[str]
     audioUrl: str
 
     class Config:
-        from_attributes = True
+        from_attributes = True  # ORM -> Pydantic
 
-# 목록 응답 래퍼
 class CallList(BaseModel):
-    total: int
+    meta: PageMeta
     items: List[CallResponse]
